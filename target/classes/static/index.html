@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Support Chat Demo (Spring WebSocket + STOMP)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 20px; }
+    #log { border: 1px solid #ddd; min-height: 240px; padding: 10px; margin-top: 10px; overflow-y: auto; }
+    .row { display: flex; gap: 8px; margin: 6px 0; }
+    input[type=text] { flex: 1; padding: 6px 8px; }
+    button { padding: 6px 10px; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+<h2>Support Chat Demo</h2>
+<p><small>Kết nối STOMP qua <code>/ws</code>. Gửi/nhận tại <code>/app/support/{ticketId}/send</code> &amp; <code>/topic/support/{ticketId}</code>.</small></p>
+
+<div class="row">
+  <label>Username:</label><input id="username" type="text" value="alice">
+  <label>TicketId:</label><input id="ticketId" type="text" value="1">
+  <button onclick="connect()">Connect</button>
+  <button onclick="disconnect()">Disconnect</button>
+</div>
+
+<div class="row">
+  <label>Message:</label><input id="msg" type="text" placeholder="Type a message...">
+  <button onclick="sendMsg()">Send</button>
+</div>
+
+<div id="log"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+<script>
+  let stomp = null;
+  function log(line) {
+    const el = document.getElementById('log');
+    const p = document.createElement('div');
+    p.textContent = line;
+    el.appendChild(p);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function connect() {
+    const socket = new SockJS('/ws');
+    stomp = Stomp.over(socket);
+    stomp.debug = null;
+    const ticketId = document.getElementById('ticketId').value;
+    stomp.connect({}, () => {
+      log('Connected');
+      stomp.subscribe('/topic/support/' + ticketId, (msg) => {
+        const body = JSON.parse(msg.body);
+        log(body.from + ': ' + body.content);
+      });
+    }, (err) => log('Error: ' + err));
+  }
+
+  function disconnect() {
+    if (stomp) { stomp.disconnect(() => log('Disconnected')); }
+  }
+
+  function sendMsg() {
+    const ticketId = document.getElementById('ticketId').value;
+    const from = document.getElementById('username').value || 'guest';
+    const content = document.getElementById('msg').value;
+    stomp.send('/app/support/' + ticketId + '/send', {}, JSON.stringify({from, content}));
+    document.getElementById('msg').value='';
+  }
+</script>
+</body>
+</html>
